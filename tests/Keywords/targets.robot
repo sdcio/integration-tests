@@ -10,7 +10,6 @@ Targets Check Ready
     ${rc}    ${output} =    kubectl get    -n ${namespace} targets.config.sdcio.dev -o=json ${node}
     Log     ${output}
     ${json} =    Convert string to JSON    ${output}
-<<<<<<< Updated upstream
     Target Conditions Should Be Ready    ${json}
 
 Target Check Ready With Profiles
@@ -39,8 +38,3 @@ Target Conditions Should Be Ready
         Should Be Equal As Strings    ${status}    ['True']
         ...    msg=Target condition ${type} is not True
     END
-=======
-    Log     ${json}
-    ${status} =    Get values from JSON    ${json}    $.conditions[*].status
-    Should be equal as strings    ${status}    ['True', 'True', 'True', 'True', 'True']
->>>>>>> Stashed changes
