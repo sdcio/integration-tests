@@ -6,7 +6,7 @@ Library     RPA.JSON
 Get Config Deviation Resource Name
     [Documentation]    Returns the canonical Deviation CR name for a given Config CR name.
     ...    config-server names Deviations of type "config" as "config-<config-name>" (see
-    ...    apis/config/v1alpha1/deviation_helpers.go: DeviationName), so the test inputs
+    ...    apis/config/v1/deviation_helpers.go: DeviationName), so the test inputs
     ...    (which carry the underlying Config name) need this prefix to address the actual
     ...    Deviation resource on k8s.
     [Arguments]    ${config_name}
