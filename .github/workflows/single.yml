@@ -73,17 +73,8 @@ jobs:
 
       - name: Validate cache_type / suites_to_run combination
         run: |
-          # Per CONTEXT.md's "Cache-backend suite" entry: the config-server-backed cache must
-          # never share a deployment with 02-crud/03-deviations (Cache.Type is fixed at deploy
-          # time), so a config-server-backed job must not also select those suites.
-          if [ "${{ inputs.cache_type }}" = "config-server" ]; then
-            case ",${{ inputs.suites_to_run }}," in
-              *,02-crud,*|*,03-deviations,*|*,04-sensitive,*)
-                echo "::error::cache_type=config-server cannot be combined with 02-crud/03-deviations/04-sensitive in suites_to_run (got '${{ inputs.suites_to_run }}') — these suites must run against the local-backed deployment only."
-                exit 1
-                ;;
-            esac
-          else
+          # 05-cache-backend is specific to config-server cache backend mode.
+          if [ "${{ inputs.cache_type }}" != "config-server" ]; then
             case ",${{ inputs.suites_to_run }}," in
               *,05-cache-backend,*)
                 echo "::error::05-cache-backend requires cache_type=config-server (got cache_type='${{ inputs.cache_type }}') — run it from the cicd.yml cache-backend job or dispatch single.yml with cache_type: config-server."
@@ -177,10 +168,16 @@ jobs:
           yq -i 'select(.kind == "StatefulSet" and .metadata.name == "data-server-controller") |= (with(.spec.template.spec.containers[] | select(.name == "data-server"); .env = ((.env // []) | map(select(.name != "DEVIATION_INTERVAL"))) + [{"name":"DEVIATION_INTERVAL","value":"10s"}]))' ./artifacts/out/artifacts.yaml
           # adjust trace level of data-server
           yq -i 'select(.kind == "StatefulSet" and .metadata.name == "data-server-controller") .spec.template.spec.containers[] |= select(.name == "data-server") .args = (.args // []) + ["-t"]' ./artifacts/out/artifacts.yaml
-          # optionally switch the cache backend (ADR 0002: CI-side yq patch, no config-server kform input)
+          # set the cache backend, whatever config-server's default is (ADR 0002: CI-side yq patch,
+          # no config-server kform input). The config snapshot service and the resolver go with it.
           if [ "${{ inputs.cache_type }}" = "config-server" ]; then
-            yq -i '(select(.kind == "ConfigMap" and .metadata.name == "data-server") | .data["data-server.yaml"]) |= (from_yaml | .cache.type = "config-server" | .cache.address = "127.0.0.1:56010" | to_yaml)' ./artifacts/out/artifacts.yaml
+            export CACHE_TYPE=config-server SNAPSHOT=true
+          else
+            export CACHE_TYPE=local SNAPSHOT=false
           fi
+          yq -i '(select(.kind == "ConfigMap" and .metadata.name == "data-server") | .data["data-server.yaml"]) |= (from_yaml | .cache.type = strenv(CACHE_TYPE) | .cache.address = "127.0.0.1:56010" | to_yaml)' ./artifacts/out/artifacts.yaml
+          yq -i '(select(.kind == "StatefulSet" and .metadata.name == "data-server-controller") | .spec.template.spec.containers[] | select(.name == "controller") | .env) |= (map(select(.name != "ENABLE_CONFIG_SNAPSHOT")) + [{"name":"ENABLE_CONFIG_SNAPSHOT","value":strenv(SNAPSHOT)}])' ./artifacts/out/artifacts.yaml
+          yq -i '(select(.kind == "Deployment" and .metadata.name == "controller") | .spec.template.spec.containers[] | select(.name == "controller") | .env) |= (map(select(.name != "ENABLE_RESOLVER")) + [{"name":"ENABLE_RESOLVER","value":strenv(SNAPSHOT)}])' ./artifacts/out/artifacts.yaml
           cd -
 
       - name: Create k8s Kind Cluster
