@@ -21,11 +21,11 @@ Dedicated Robot suite for sensitive config pipeline scenarios — new CRDs, KeyR
 _Avoid_: Sensitive suite, secrets suite
 
 **Sensitive test stages**:
-Within `04-sensitive`, scenarios are tagged by stage: happy path (K8s + device), `recovery` (pod-restart replay), `negative` (missing secret → ConfigResolverFailed), `keyring` (key rotation re-encryption). All four stages are in the initial implementation.
+Within `04-sensitive`, scenarios are tagged by stage: happy path (K8s + device), `recovery` (pod-restart replay), `negative` (missing secret → ConfigResolverReady=False), `keyring` (key rotation re-encryption). All four stages are in the initial implementation.
 _Avoid_: Lumping all assertions into one monolithic scenario
 
 **KeyRing Secret**:
-A Kubernetes Secret labeled `config.sdcio.dev/keyring: "true"` containing the AES-256 key material the Resolver loads at startup. Installed in `01-crs` so it is present before the controller starts.
+A Kubernetes Secret labeled `config.sdcio.dev/keyring: "true"` containing the AES-256 key material the Resolver loads at startup. Installed in `00-setup`, before the artifacts, so it is present before the controllers start.
 _Avoid_: Encryption secret, key secret
 
 **Payload Secret**:
@@ -37,14 +37,14 @@ The minimal Config CR used in `04-sensitive` — single-node Config on `srl1`, `
 _Avoid_: Sensitive intent, test intent
 
 **04-sensitive test cases**:
-Seven cases in `10-srl-sensitive.robot`: (1) K8s pipeline happy path, (2) southbound runningconfig unredacted, (3) blame redacts `***`, (4) deviation on sensitive leaf masked, (5) missing secret → ConfigResolverFailed + last-good SC preserved, (6) pod-restart recovery via TargetSnapshot, (7) TODO placeholder for `include_sensitive` admin bypass pending kubectl-sdc flag.
+Seven cases in `10-srl-sensitive.robot`: (1) K8s pipeline happy path, (2) southbound runningconfig unredacted, (3) blame redacts `***`, (4) deviation on sensitive leaf masked, (5) missing secret → ConfigResolverReady=False + last-good SC preserved, (6) pod-restart recovery via TargetSnapshot, (7) TODO placeholder for `include_sensitive` admin bypass pending kubectl-sdc flag.
 
 **Cache-backend suite (`05-cache-backend`)**:
-Dedicated Robot suite proving the config-server-backed `Cache.Type` implementation works. It never switches `Cache.Type`; a caller must already have deployed a cluster with that backend. Scoped to the seam — a CRUD round-trip through `ConfigSnapshotService`, sync-revert reload, and TargetSnapshot write-path regressions (no process-restart cases). The cache-backend job also runs `02-crud` and `03-deviations` against that same deploy; `04-sensitive` stays on the local-backed job only.
+Dedicated Robot suite proving the config-server-backed `Cache.Type` implementation works. It never switches `Cache.Type`; a caller must already have deployed a cluster with that backend. Scoped to the seam — a CRUD round-trip through `ConfigSnapshotService`, sync-revert reload, and TargetSnapshot write-path regressions (no process-restart cases). The cache-backend job also runs `02-crud`, `03-deviations` and `04-sensitive` against that same deploy. `04-sensitive` skips itself on a local-backed deploy: without the config snapshot service nothing writes TargetSnapshot, and Configs with vars stay Pending.
 _Avoid_: Cache backend tests, config-server cache suite, reconfiguring the environment
 
 **Cache-backend job**:
-A CI job that deploys with `Cache.Type: config-server` and then runs `00-setup`, `01-crs`, `02-crud`, `03-deviations`, and `05-cache-backend`. Requested by data-server and config-server PR CI, and by this repo’s dispatch `cicd.yml`. Not by Pairs-with, and not by `matrix-cicd.yml`.
+A CI job that deploys with `Cache.Type: config-server` and then runs `00-setup`, `01-crs`, `02-crud`, `03-deviations`, `04-sensitive`, and `05-cache-backend`. Requested by data-server and config-server PR CI, and by this repo’s dispatch `cicd.yml`. Not by Pairs-with, and not by `matrix-cicd.yml`.
 _Avoid_: the cache test, the cicd.yml job (too vague — this repo’s `cicd.yml` is only one caller)
 
 **Caller workflow**:

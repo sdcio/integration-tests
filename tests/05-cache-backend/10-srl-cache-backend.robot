@@ -81,7 +81,7 @@ TC3: Ghost + Unrelated Delete Does Not Block ConfigSet-style Teardown
     ...    (${CB_INTENT1_SROS_NAME}) leafref-references a customer Config
     ...    (${CB_CUSTOMER_NAME}) on the same SROS target. Deleting the vprn intent
     ...    must remove it from the device AND from TargetSnapshot immediately
-    ...    (apply-time IntentDelete, not gated on post-Confirm saveSnapshot) so that
+    ...    (written by the data-server at apply time, before the Confirm) so that
     ...    the unrelated customer delete right after it does not see a ghost vprn
     ...    still leafref-referencing the customer being torn down.
     [Tags]    regression    ghost    delete
@@ -109,9 +109,9 @@ TC3: Ghost + Unrelated Delete Does Not Block ConfigSet-style Teardown
     ...    "/configure/service/customer[customer-name=${CB_CUSTOMER_ID}]"
     TargetSnapshot Should Not Contain Key    ${SROS_TARGET}    ${CB_CUSTOMER_NAME}
 
-TC4: Delete Is Visible Immediately, Not Gated On Post-Confirm saveSnapshot
+TC4: Delete Is Visible Immediately, Not Gated On The Confirm
     [Documentation]    Last-applied must update inside TransactionSet at apply time,
-    ...    not lag until saveSnapshot runs after TransactionConfirm. Deletes a
+    ...    not lag until after TransactionConfirm. Deletes a
     ...    dedicated intent and checks — in a single shot, no eventual-consistency
     ...    retry loop — that the device, GetIntent, and blame are all already
     ...    consistent with the delete the moment the device confirms it, closing the
@@ -256,10 +256,7 @@ Verify Blame Contains Description
 Assert Deployed Cache Type Is Config Server
     [Documentation]    Fail fast when this suite runs against a cluster not deployed with
     ...    Cache.Type: config-server — prevents a false pass on the local-backed backend.
-    ${rc}    ${cache_type}=    Run And Return Rc And Output
-    ...    kubectl get configmap data-server -n ${SDCIO_SYSTEM_NAMESPACE} -o jsonpath='{.data.data-server\\.yaml}' | yq -r .cache.type
-    Log    ${cache_type}
-    Should Be Equal As Integers    ${rc}    0
+    ${cache_type}=    Get Deployed Cache Type
     Should Be Equal    ${cache_type}    config-server
 
 TargetSnapshot Should Contain Key

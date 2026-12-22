@@ -171,6 +171,9 @@ jobs:
           # optionally switch the cache backend (ADR 0002: CI-side yq patch, no config-server kform input)
           if [ "${{ inputs.cache_type }}" = "config-server" ]; then
             yq -i '(select(.kind == "ConfigMap" and .metadata.name == "data-server") | .data["data-server.yaml"]) |= (from_yaml | .cache.type = "config-server" | .cache.address = "127.0.0.1:56010" | to_yaml)' ./artifacts/out/artifacts.yaml
+            # the service behind that address, and the resolver for Configs with vars
+            yq -i '(select(.kind == "StatefulSet" and .metadata.name == "data-server-controller") | .spec.template.spec.containers[] | select(.name == "controller") | .env) |= (map(select(.name != "ENABLE_CONFIG_SNAPSHOT")) + [{"name":"ENABLE_CONFIG_SNAPSHOT","value":"true"}])' ./artifacts/out/artifacts.yaml
+            yq -i '(select(.kind == "Deployment" and .metadata.name == "controller") | .spec.template.spec.containers[] | select(.name == "controller") | .env) |= (map(select(.name != "ENABLE_RESOLVER")) + [{"name":"ENABLE_RESOLVER","value":"true"}])' ./artifacts/out/artifacts.yaml
           fi
           cd -
 

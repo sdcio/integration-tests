@@ -10,6 +10,14 @@ ${DATA_SERVER_PF_HANDLE}          ${NONE}
 ${DATA_SERVER_PF_STARTED}         ${FALSE}
 
 *** Keywords ***
+Get Deployed Cache Type
+    [Documentation]    cache.type in the deployed data-server ConfigMap.
+    ${rc}    ${cache_type}=    Run And Return Rc And Output
+    ...    kubectl get configmap data-server -n ${SDCIO_SYSTEM_NAMESPACE} -o jsonpath='{.data.data-server\\.yaml}' | yq -r .cache.type
+    Log    ${cache_type}
+    Should Be Equal As Integers    ${rc}    0
+    RETURN    ${cache_type}
+
 Ensure Data Server gRPC Port Forward
     [Documentation]    Port-forward the data-server gRPC service once per suite so
     ...    GetIntent can be exercised directly (kubectl sdc has no named-intent read).

@@ -9,6 +9,7 @@ Resource            ../Keywords/targets.robot
 Resource            ../Keywords/config.robot
 Resource            ../Keywords/deviation.robot
 Resource            ../Keywords/config-server.robot
+Resource            ../Keywords/data-server.robot
 Resource            ../Keywords/gnmic.robot
 
 Suite Setup         Setup
@@ -86,9 +87,9 @@ TC4: Deviation On Sensitive Leaf Is Masked For Both Intents
     Verify Deviation Masked
     ...    ${INTENT2_NAME}    ${INTENT2_TARGET}    ${INTENT2_IFACE_A}    ${SECRET_VALUE_2A}    deviation-override-2
 
-TC5: Missing Secret Sets ConfigResolverFailed, Last-Good SC Preserved
+TC5: Missing Secret Sets ConfigResolverReady False, Last-Good SC Preserved
     [Documentation]    Delete intent 1's first secret (sensitive-1a); verify Config condition
-    ...    ConfigResolverFailed=True and SensitiveConfig last-good payload is retained;
+    ...    ConfigResolverReady=False and SensitiveConfig last-good payload is retained;
     ...    restoring the secret recovers the Config to Ready.
     [Tags]    negative
     ${sc_payload_before} =    Get Sensitive Config Payload    ${INTENT1_NAME}
@@ -100,7 +101,7 @@ TC5: Missing Secret Sets ConfigResolverFailed, Last-Good SC Preserved
     ...    kubectl annotate config.config.sdcio.dev/${INTENT1_NAME} -n ${SDCIO_RESOURCE_NAMESPACE} force-reconcile=$(date +%s) --overwrite
     Log    ${output}
     Wait Until Keyword Succeeds    ${eventual_timeout}    ${retry}
-    ...    Config Check Condition    ${SDCIO_RESOURCE_NAMESPACE}    ${INTENT1_NAME}    Resolver    False
+    ...    Config Check Condition    ${SDCIO_RESOURCE_NAMESPACE}    ${INTENT1_NAME}    ConfigResolverReady    False
     ${sc_payload_after} =    Get Sensitive Config Payload    ${INTENT1_NAME}
     Should Be Equal    ${sc_payload_before}    ${sc_payload_after}
     kubectl apply    ${CURDIR}/secrets/sensitive-1a.yaml
@@ -108,7 +109,8 @@ TC5: Missing Secret Sets ConfigResolverFailed, Last-Good SC Preserved
     ...    Config Check Ready    ${SDCIO_RESOURCE_NAMESPACE}    ${INTENT1_NAME}
 
 TC6: Recovery Via TargetSnapshot After Pod Restart
-    [Documentation]    After config-server pod restart, all four interface descriptions are restored
+    [Documentation]    After a data-server-controller pod restart the data-server has no
+    ...    intents of its own: all four interface descriptions are restored
     ...    from TargetSnapshot for both intents.
     [Tags]    recovery
     ${desc1a_before} =    Get Interface Description On Device    ${INTENT1_TARGET}    ${INTENT1_IFACE_A}
@@ -116,11 +118,12 @@ TC6: Recovery Via TargetSnapshot After Pod Restart
     ${desc2a_before} =    Get Interface Description On Device    ${INTENT2_TARGET}    ${INTENT2_IFACE_A}
     ${desc2b_before} =    Get Interface Description On Device    ${INTENT2_TARGET}    ${INTENT2_IFACE_B}
     ${rc}    ${output} =    Run And Return Rc And Output
-    ...    kubectl delete pod -n ${SDCIO_SYSTEM_NAMESPACE} -l app.kubernetes.io/name=config-server --wait=false
+    ...    kubectl delete pod -n ${SDCIO_SYSTEM_NAMESPACE} -l app.kubernetes.io/name=sdc-data-server-controller --wait=true
     Log    ${output}
     Should Be Equal As Integers    ${rc}    0
-    Wait Until Keyword Succeeds    5min    5s
-    ...    Config-Server until config-Server deployment ready
+    Should Contain    ${output}    deleted    msg=no data-server-controller pod was restarted
+    Config-Server until data-server-controller StatefulSet ready
+    Wait Until Keyword Succeeds    15min    10s    Targets Check Ready    ${SDCIO_RESOURCE_NAMESPACE}    ${INTENT1_TARGET}
     FOR    ${name}    IN    ${INTENT1_NAME}    ${INTENT2_NAME}
         Wait Until Keyword Succeeds    ${eventual_timeout}    ${retry}
         ...    Config Check Ready    ${SDCIO_RESOURCE_NAMESPACE}    ${name}
@@ -141,6 +144,9 @@ TC7: Admin Bypass Via include_sensitive [TODO — Deferred]
 
 *** Keywords ***
 Setup
+    ${cache_type}=    Get Deployed Cache Type
+    Skip If    '${cache_type}' != 'config-server'
+    ...    Configs with vars need the TargetSnapshot, which is only written with cache.type config-server (deployed: ${cache_type})
     Wait Until Keyword Succeeds    15min    10s    Targets Check Ready    ${SDCIO_RESOURCE_NAMESPACE}    ${INTENT1_TARGET}
     kubectl apply    ${CURDIR}/secrets/sensitive-1a.yaml
     kubectl apply    ${CURDIR}/secrets/sensitive-1b.yaml
