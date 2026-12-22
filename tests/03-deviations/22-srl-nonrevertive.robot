@@ -268,6 +268,10 @@ Reset Intent Baseline For Intent
         ...    ${intent}-srl
     END
     Verify Device Config For Intent    ${intent}    ${CURDIR}/expectedoutput/srl/${intent}-srl.json
+    # The Deviation can still show the count from before the reset. Without this
+    # wait, that count passes for the deviations created next, and the test acts
+    # before the data-server has seen them.
+    Verify Deviation Count For Intent    ${intent}    0
 
 Create Deviations For Intent
     [Arguments]    ${intent}
