@@ -51,7 +51,7 @@ on:
         default: "00-setup,01-crs,02-crud,03-deviations,04-sensitive"
         type: string
 env:
-  PY_VER: "3.10"
+  PY_VER: "3.12"
   GO_VER: "1.25.8"
   SDC_NAMESPACE: sdc-system
 
