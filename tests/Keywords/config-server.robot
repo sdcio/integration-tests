@@ -31,7 +31,7 @@ Log data-server-controller diagnostics
     Kubectl log diagnostic    get pods -n ${SDCIO_SYSTEM_NAMESPACE} -l app.kubernetes.io/name=sdc-data-server-controller -o wide
     Kubectl log diagnostic    describe statefulset ${SDCIO_DATA_SERVER_CONTROLLER_STATEFULSET} -n ${SDCIO_SYSTEM_NAMESPACE}
     Kubectl log diagnostic    get endpointslices -n ${SDCIO_SYSTEM_NAMESPACE} -l kubernetes.io/service-name=schema-server -o wide
-    Kubectl log diagnostic    get endpoints schema-server -n ${SDCIO_SYSTEM_NAMESPACE} -o yaml
+    Kubectl log diagnostic    get endpointslice -n ${SDCIO_SYSTEM_NAMESPACE} -l kubernetes.io/service-name=schema-server -o yaml
     Kubectl log diagnostic    logs statefulset/${SDCIO_DATA_SERVER_CONTROLLER_STATEFULSET} -n ${SDCIO_SYSTEM_NAMESPACE} -c data-server --tail=400
     Kubectl log diagnostic    logs statefulset/${SDCIO_DATA_SERVER_CONTROLLER_STATEFULSET} -n ${SDCIO_SYSTEM_NAMESPACE} -c controller --tail=250
 

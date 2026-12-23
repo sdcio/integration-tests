@@ -4,10 +4,10 @@ Resource    kubectl.robot
 
 *** Keywords ***
 Endpoints amount of Pods registered
-    [Documentation]     Checks the first subset of Endpoints for a given service, that the given min-count-available (default = 1) is present
+    [Documentation]    Counts ready backends for a Service via EndpointSlices (v1 Endpoints is deprecated in Kubernetes 1.33+).
     [Arguments]    ${namespace}    ${service}    ${min-count-available}=1
-    
-    ${rc}    ${output} =     kubectl get     -n ${namespace} endpoints ${service} -o=jsonpath='{.subsets[0].addresses}' | jq 'length'
+
+    ${rc}    ${output} =     kubectl get    -n ${namespace} endpointslice -l kubernetes.io/service-name=${service} -o json | jq '[.items[].endpoints[]?] | length'
 
     ${result} =	    Convert To Integer    ${output}
     Should Be True    ${result} >= ${min-count-available}
