@@ -78,6 +78,10 @@ Assert SROS Default Discovery State
     ...    test-sros-gnmi-getconfig
 
 Apply SROS Customer Context
+    # Apply customer while sr2 uses get sync; onChange running can fail leaf-list leafref validation.
+    Delete Discovery Rules If Present    @{SROS_ONCHANGE_DISCOVERY_RULE_NAMES}
+    Apply Discovery Rules    ${SROS_DEFAULT_DISCOVERY_RULE_FILE}
+    Assert SROS Default Discovery State
     kubectl apply    ${CURDIR}/input/sros/customer.yaml
     Wait Until Keyword Succeeds
     ...    ${eventual_timeout}
@@ -85,6 +89,9 @@ Apply SROS Customer Context
     ...    ConfigSet Check Ready
     ...    ${SDCIO_RESOURCE_NAMESPACE}
     ...    customer
+    Delete Discovery Rules If Present    @{SROS_ONCHANGE_DISCOVERY_RULE_NAMES}
+    Apply Discovery Rules    @{SROS_ONCHANGE_DISCOVERY_RULE_FILES}
+    Assert SROS OnChange Discovery State
 
 Apply SROS Intent4 Config
     kubectl apply    ${CURDIR}/input/sros/intent4-sros.yaml
